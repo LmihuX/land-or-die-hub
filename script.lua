@@ -1,6 +1,7 @@
 --==========================================================================
---            ⚡ LXSCRIPT v7.0 - LAND OR DIE ⚡
---            ЛЁГКАЯ ВЕРСИЯ | ГАРАНТИРОВАННАЯ ЗАГРУЗКА
+--            ⚡ LXSCRIPT v7.1 - LAND OR DIE ⚡
+--            ФИКС: Меню открывается гарантированно
+--            Горячая клавиша: F1 (дополнительно)
 --==========================================================================
 
 if getgenv().LXScript then return end
@@ -14,47 +15,283 @@ if not game:IsLoaded() then
 end
 
 --==========================================================================
--- ЗАГРУЗКА БИБЛИОТЕКИ (С ПРОВЕРКОЙ)
+-- ЗАГРУЗКА БИБЛИОТЕКИ
 --==========================================================================
 local Library
-local success, err = pcall(function()
-    Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/ccdushii/DASDASDASDASDA/refs/heads/main/AAAAA"))()
-end)
+local libraryLoaded = false
 
-if not success or not Library then
-    -- Если библиотека не загрузилась, создаём своё меню
-    Library = {
-        Notify = function(data)
-            print("📢 " .. (data.Title or "") .. ": " .. (data.Content or ""))
-        end,
-        CreateWindow = function()
-            return {
-                CreateTab = function()
-                    return {
-                        CreateToggle = function() return {} end,
-                        CreateButton = function() return {} end,
-                        CreateSlider = function() return {} end,
-                        CreateLabel = function() return {} end,
-                        CreateSeparator = function() return {} end,
-                    }
-                end
-            }
-        end
-    }
-    print("⚠️ Библиотека не загружена, использован упрощённый интерфейс")
+local function LoadLibrary()
+    local success, result = pcall(function()
+        return loadstring(game:HttpGet("https://raw.githubusercontent.com/ccdushii/DASDASDASDASDA/refs/heads/main/AAAAA"))()
+    end)
+    
+    if success and result then
+        Library = result
+        libraryLoaded = true
+        return true
+    else
+        print("⚠️ Библиотека не загружена, используем встроенное меню")
+        return false
+    end
 end
 
+LoadLibrary()
+
 --==========================================================================
--- СЕРВИСЫ
+-- ВСТРОЕННОЕ ПРОСТОЕ МЕНЮ (ЕСЛИ БИБЛИОТЕКА НЕ ЗАГРУЗИЛАСЬ)
 --==========================================================================
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local VirtualUser = game:GetService("VirtualUser")
-local MarketplaceService = game:GetService("MarketplaceService")
-local LP = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
+local function CreateSimpleMenu()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "LXSimpleMenu"
+    screenGui.ResetOnSpawn = false
+    screenGui.Parent = LP:WaitForChild("PlayerGui")
+    screenGui.Enabled = false -- Скрыто по умолчанию
+    
+    local mainFrame = Instance.new("Frame")
+    mainFrame.Size = UDim2.new(0, 400, 0, 500)
+    mainFrame.Position = UDim2.new(0.5, -200, 0.5, -250)
+    mainFrame.BackgroundColor3 = Color3.fromRGB(25, 20, 10)
+    mainFrame.BackgroundTransparency = 0.1
+    mainFrame.BorderSizePixel = 0
+    mainFrame.Parent = screenGui
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 15)
+    corner.Parent = mainFrame
+    
+    -- Заголовок
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, 50)
+    title.Position = UDim2.new(0, 0, 0, 0)
+    title.BackgroundColor3 = Color3.fromRGB(60, 50, 20)
+    title.Text = "⚡ LXSCRIPT v7.1"
+    title.TextColor3 = Color3.fromRGB(255, 215, 0)
+    title.TextScaled = true
+    title.Font = Enum.Font.GothamBold
+    title.Parent = mainFrame
+    
+    -- Закрытие
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Size = UDim2.new(0, 40, 1, 0)
+    closeBtn.Position = UDim2.new(1, -40, 0, 0)
+    closeBtn.BackgroundTransparency = 1
+    closeBtn.Text = "✕"
+    closeBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+    closeBtn.TextScaled = true
+    closeBtn.Font = Enum.Font.GothamBold
+    closeBtn.Parent = title
+    
+    closeBtn.MouseButton1Click:Connect(function()
+        screenGui.Enabled = false
+        getgenv().LXMenuOpen = false
+    end)
+    
+    -- Скролл
+    local scroll = Instance.new("ScrollingFrame")
+    scroll.Size = UDim2.new(1, 0, 1, -50)
+    scroll.Position = UDim2.new(0, 0, 0, 50)
+    scroll.BackgroundTransparency = 1
+    scroll.CanvasSize = UDim2.new(0, 0, 0, 800)
+    scroll.ScrollBarThickness = 5
+    scroll.Parent = mainFrame
+    
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 5)
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = scroll
+    
+    -- Кнопки
+    local function AddButton(text, color, callback)
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(0.9, 0, 0, 40)
+        btn.BackgroundColor3 = color or Color3.fromRGB(200, 180, 50)
+        btn.Text = text
+        btn.TextColor3 = Color3.fromRGB(20, 15, 5)
+        btn.TextScaled = true
+        btn.Font = Enum.Font.GothamBold
+        btn.BorderSizePixel = 0
+        btn.Parent = scroll
+        
+        btn.MouseButton1Click:Connect(callback)
+        return btn
+    end
+    
+    local function AddToggle(text, callback)
+        local frame = Instance.new("Frame")
+        frame.Size = UDim2.new(0.9, 0, 0, 40)
+        frame.BackgroundTransparency = 1
+        frame.Parent = scroll
+        
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.new(0.6, 0, 1, 0)
+        label.BackgroundTransparency = 1
+        label.Text = text
+        label.TextColor3 = Color3.fromRGB(255, 215, 0)
+        label.TextScaled = true
+        label.Font = Enum.Font.Gotham
+        label.TextXAlignment = Enum.TextXAlignment.Left
+        label.Parent = frame
+        
+        local toggleBtn = Instance.new("TextButton")
+        toggleBtn.Size = UDim2.new(0, 50, 1, -5)
+        toggleBtn.Position = UDim2.new(0.85, 0, 0, 0)
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+        toggleBtn.Text = "OFF"
+        toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        toggleBtn.TextScaled = true
+        toggleBtn.Font = Enum.Font.GothamBold
+        toggleBtn.BorderSizePixel = 0
+        toggleBtn.Parent = frame
+        
+        local isOn = false
+        toggleBtn.MouseButton1Click:Connect(function()
+            isOn = not isOn
+            if isOn then
+                toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 215, 0)
+                toggleBtn.Text = "ON"
+                toggleBtn.TextColor3 = Color3.fromRGB(20, 15, 5)
+            else
+                toggleBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+                toggleBtn.Text = "OFF"
+                toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+            end
+            if callback then callback(isOn) end
+        end)
+        return toggleBtn
+    end
+    
+    -- Добавляем кнопки
+    AddToggle("🛫 Авто-фарм миль", function(v)
+        Cfg.AutoFarmMiles = v
+        if v then
+            task.spawn(function()
+                while Cfg.AutoFarmMiles do
+                    local plane = FindPlane()
+                    if plane then
+                        local rootPart = plane:FindFirstChild("HumanoidRootPart") or plane:FindFirstChild("PrimaryPart")
+                        if rootPart then
+                            TeleportTo(rootPart.Position + Vector3.new(0, 3, 0))
+                            task.wait(0.2)
+                            ClickObject(rootPart)
+                        end
+                    end
+                    task.wait(0.5)
+                end
+            end)
+        end
+    end)
+    
+    AddToggle("📻 Починка радио", function(v)
+        Cfg.AutoFixRadio = v
+        if v then
+            task.spawn(function()
+                while Cfg.AutoFixRadio do
+                    local radio = FindRadio()
+                    if radio then
+                        TeleportTo(radio.Position + Vector3.new(0, 2, 0))
+                        task.wait(0.1)
+                        ClickObject(radio)
+                    end
+                    task.wait(0.3)
+                end
+            end)
+        end
+    end)
+    
+    AddToggle("🚽 Починка туалета", function(v)
+        Cfg.AutoFixToilet = v
+        if v then
+            task.spawn(function()
+                while Cfg.AutoFixToilet do
+                    local toilet = FindToilet()
+                    if toilet then
+                        TeleportTo(toilet.Position + Vector3.new(0, 2, 0))
+                        task.wait(0.1)
+                        ClickObject(toilet)
+                    end
+                    task.wait(0.3)
+                end
+            end)
+        end
+    end)
+    
+    AddToggle("🔒 Ремни безопасности", function(v)
+        Cfg.AutoSeatbelts = v
+        if v then
+            task.spawn(function()
+                while Cfg.AutoSeatbelts do
+                    local seatbelt = FindSeatbelts()
+                    if seatbelt then
+                        TeleportTo(seatbelt.Position + Vector3.new(0, 1, 0))
+                        task.wait(0.1)
+                        ClickObject(seatbelt)
+                    end
+                    task.wait(0.3)
+                end
+            end)
+        end
+    end)
+    
+    AddToggle("⚡ ВСЁ СРАЗУ", function(v)
+        Cfg.AutoFixAll = v
+        if v then
+            task.spawn(function()
+                while Cfg.AutoFixAll do
+                    local radio = FindRadio()
+                    if radio then
+                        TeleportTo(radio.Position + Vector3.new(0, 2, 0))
+                        task.wait(0.05)
+                        ClickObject(radio)
+                    end
+                    local toilet = FindToilet()
+                    if toilet then
+                        TeleportTo(toilet.Position + Vector3.new(0, 2, 0))
+                        task.wait(0.05)
+                        ClickObject(toilet)
+                    end
+                    local seatbelt = FindSeatbelts()
+                    if seatbelt then
+                        TeleportTo(seatbelt.Position + Vector3.new(0, 1, 0))
+                        task.wait(0.05)
+                        ClickObject(seatbelt)
+                    end
+                    task.wait(0.2)
+                end
+            end)
+        end
+    end)
+    
+    AddToggle("🎫 Геймпассы", function(v)
+        if v then EnableGamepassSpoof() else DisableGamepassSpoof() end
+    end)
+    
+    AddToggle("🛡️ Байпасс", function(v)
+        if v then EnableBypass() else DisableBypass() end
+    end)
+    
+    AddToggle("🕊️ Полёт", function(v)
+        if v then StartFly() else StopFly() end
+    end)
+    
+    AddToggle("🚪 Noclip", function(v)
+        Cfg.Noclip = v
+    end)
+    
+    AddButton("⛽ Создать канистру", Color3.fromRGB(200, 100, 50), function()
+        AddItemToInventory("FuelCan", BrickColor.new("Bright red"), Vector3.new(1, 2, 1), Enum.PartType.Cylinder)
+    end)
+    
+    AddButton("🔧 Создать гаечный ключ", Color3.fromRGB(150, 150, 150), function()
+        AddItemToInventory("Wrench", BrickColor.new("Silver"), Vector3.new(0.5, 1.5, 0.5), Enum.PartType.Block)
+    end)
+    
+    AddButton("🏥 Создать аптечку", Color3.fromRGB(50, 200, 50), function()
+        AddItemToInventory("Medkit", BrickColor.new("Bright green"), Vector3.new(1, 0.5, 0.8), Enum.PartType.Block)
+    end)
+    
+    return screenGui
+end
 
 --==========================================================================
 -- ПЕРЕМЕННЫЕ
@@ -74,6 +311,7 @@ local Cfg = {
 }
 
 local SpoofedGamepasses = {}
+local SimpleMenu = nil
 
 --==========================================================================
 -- ФУНКЦИИ ПОИСКА
@@ -192,7 +430,7 @@ local function AddItemToInventory(itemName, itemColor, itemSize, itemShape)
 end
 
 --==========================================================================
--- ГЕЙМПАССЫ (ВРЕМЕННЫЕ)
+-- ГЕЙМПАССЫ
 --==========================================================================
 local function EnableGamepassSpoof()
     Cfg.SpoofGamepasses = true
@@ -221,10 +459,6 @@ local function EnableGamepassSpoof()
             task.wait(1)
         end
     end)
-    
-    if Library.Notify then
-        Library:Notify("🎫 Геймпассы", "Активированы!", 3)
-    end
 end
 
 local function DisableGamepassSpoof()
@@ -239,10 +473,6 @@ local function DisableGamepassSpoof()
         end
     end
     SpoofedGamepasses = {}
-    
-    if Library.Notify then
-        Library:Notify("🎫 Геймпассы", "Деактивированы!", 2)
-    end
 end
 
 --==========================================================================
@@ -253,9 +483,9 @@ local function EnableBypass()
     
     task.spawn(function()
         while Cfg.Bypass do
-            VirtualUser:Button2Down(Vector2.new(0, 0), Camera.CFrame)
+            game:GetService("VirtualUser"):Button2Down(Vector2.new(0, 0), Camera.CFrame)
             task.wait(0.1)
-            VirtualUser:Button2Up(Vector2.new(0, 0), Camera.CFrame)
+            game:GetService("VirtualUser"):Button2Up(Vector2.new(0, 0), Camera.CFrame)
             task.wait(10)
         end
     end)
@@ -273,16 +503,88 @@ local function EnableBypass()
             task.wait(5)
         end
     end)
-    
-    if Library.Notify then
-        Library:Notify("🛡️ Байпасс", "Активирован!", 3)
-    end
 end
 
 local function DisableBypass()
     Cfg.Bypass = false
-    if Library.Notify then
-        Library:Notify("🛡️ Байпасс", "Деактивирован!", 2)
+end
+
+--==========================================================================
+-- ПОЛЁТ
+--==========================================================================
+local FlyEnabled = false
+local FlySpeed = 100
+local FlyConnection = nil
+
+local function StartFly()
+    local char = LP.Character
+    if not char then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
+    
+    StopFly()
+    hum.PlatformStand = true
+    
+    local bodyVelocity = Instance.new("BodyVelocity")
+    bodyVelocity.Name = "FlyVelocity"
+    bodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+    bodyVelocity.Velocity = Vector3.zero
+    bodyVelocity.Parent = root
+    
+    local bodyGyro = Instance.new("BodyGyro")
+    bodyGyro.Name = "FlyGyro"
+    bodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+    bodyGyro.P = 5e4
+    bodyGyro.CFrame = root.CFrame
+    bodyGyro.Parent = root
+    
+    FlyEnabled = true
+    
+    FlyConnection = RunService.RenderStepped:Connect(function()
+        if not FlyEnabled then return end
+        local newRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if not newRoot then return end
+        local velocity = newRoot:FindFirstChild("FlyVelocity")
+        local gyro = newRoot:FindFirstChild("FlyGyro")
+        if not velocity or not gyro then return end
+        
+        local cam = Camera.CFrame
+        local speed = FlySpeed
+        local vel = Vector3.zero
+        
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then vel = vel + cam.LookVector * speed end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then vel = vel - cam.LookVector * speed end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then vel = vel - cam.RightVector * speed end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then vel = vel + cam.RightVector * speed end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then vel = vel + Vector3.new(0, speed, 0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then vel = vel - Vector3.new(0, speed, 0) end
+        
+        velocity.Velocity = vel
+        gyro.CFrame = cam
+    end)
+end
+
+local function StopFly()
+    FlyEnabled = false
+    if FlyConnection then
+        FlyConnection:Disconnect()
+        FlyConnection = nil
+    end
+    local char = LP.Character
+    if char then
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if root then
+            local bv = root:FindFirstChild("FlyVelocity")
+            if bv then bv:Destroy() end
+            local bg = root:FindFirstChild("FlyGyro")
+            if bg then bg:Destroy() end
+        end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.PlatformStand = false
+            hum:ChangeState(Enum.HumanoidStateType.Running)
+        end
     end
 end
 
@@ -299,13 +601,14 @@ local function CreateNeonIsland()
     screenGui.IgnoreGuiInset = true
     screenGui.Parent = LP:WaitForChild("PlayerGui")
     
-    local container = Instance.new("Frame")
+    local container = Instance.new("TextButton")
     container.Size = UDim2.new(0, 160, 0, 45)
     container.Position = UDim2.new(0.5, -80, 0.02, 0)
     container.BackgroundColor3 = Color3.fromRGB(25, 20, 10)
     container.BackgroundTransparency = 0.1
     container.BorderSizePixel = 0
     container.ClipsDescendants = true
+    container.Text = ""
     container.Parent = screenGui
     
     local corner = Instance.new("UICorner")
@@ -336,6 +639,7 @@ local function CreateNeonIsland()
     label.TextStrokeColor3 = Color3.fromRGB(255, 150, 0)
     label.TextStrokeTransparency = 0.3
     label.Parent = container
+    label.ZIndex = 2
     
     -- Пульсация
     task.spawn(function()
@@ -364,454 +668,60 @@ local function CreateNeonIsland()
         }):Play()
     end)
     
-    -- Открытие меню
+    -- ОТКРЫТИЕ МЕНЮ (ГАРАНТИРОВАННОЕ)
     container.MouseButton1Click:Connect(function()
-        local menu = game:GetService("CoreGui"):FindFirstChild("Library_Environment")
-        if menu then
-            menu.Enabled = not menu.Enabled
-        else
-            -- Если меню нет, создаём его
-            print("⚠️ Меню не найдено, перезапустите скрипт")
-        end
+        ToggleMenu()
     end)
     
     return container
 end
 
 --==========================================================================
--- СОЗДАНИЕ МЕНЮ
+-- УПРАВЛЕНИЕ МЕНЮ
 --==========================================================================
-local function CreateMenu()
-    if not Library or not Library.CreateWindow then
-        print("⚠️ Библиотека не загружена, меню не создано")
-        return nil
+local function ToggleMenu()
+    -- Проверяем основное меню от библиотеки
+    local libraryMenu = game:GetService("CoreGui"):FindFirstChild("Library_Environment")
+    if libraryMenu then
+        libraryMenu.Enabled = not libraryMenu.Enabled
+        getgenv().LXMenuOpen = libraryMenu.Enabled
+        if libraryMenu.Enabled then
+            print("✅ Меню открыто (библиотека)")
+        else
+            print("❌ Меню закрыто (библиотека)")
+        end
+        return
     end
     
-    local Window = Library:CreateWindow({
-        Name = "⚡ LXSCRIPT v7.0",
-        HideKey = Enum.KeyCode.None,
-    })
-    
-    local FarmTab = Window:CreateTab("✈️ Самолёт")
-    local ItemTab = Window:CreateTab("🔧 Предметы")
-    local MoveTab = Window:CreateTab("🚀 Движение")
-    local GamepassTab = Window:CreateTab("🎫 Геймпассы")
-    local BypassTab = Window:CreateTab("🛡️ Байпасс")
-    
-    --==========================================================================
-    -- ГЕЙМПАССЫ
-    --==========================================================================
-    GamepassTab:CreateToggle({
-        Name = "🎫 Активировать все геймпассы",
-        CurrentValue = false,
-        Callback = function(v)
-            if v then EnableGamepassSpoof() else DisableGamepassSpoof() end
+    -- Проверяем простое меню
+    if SimpleMenu then
+        SimpleMenu.Enabled = not SimpleMenu.Enabled
+        getgenv().LXMenuOpen = SimpleMenu.Enabled
+        if SimpleMenu.Enabled then
+            print("✅ Меню открыто (простое)")
+        else
+            print("❌ Меню закрыто (простое)")
         end
-    })
-    
-    GamepassTab:CreateButton({
-        Name = "🔍 Найти геймпассы",
-        Callback = function()
-            local passes = FindGamepasses()
-            if #passes > 0 then
-                if Library.Notify then
-                    Library:Notify("🔍 Найдено", #passes .. " геймпассов", 3)
-                end
-                for _, pass in pairs(passes) do
-                    print("Геймпасс: " .. pass.Name)
-                end
-            else
-                if Library.Notify then
-                    Library:Notify("🔍 Геймпассы", "Не найдены!", 2)
-                end
-            end
-        end
-    })
-    
-    --==========================================================================
-    -- САМОЛЁТ
-    --==========================================================================
-    FarmTab:CreateToggle({
-        Name = "🛫 Авто-фарм миль",
-        CurrentValue = false,
-        Callback = function(v)
-            Cfg.AutoFarmMiles = v
-            if v then
-                task.spawn(function()
-                    while Cfg.AutoFarmMiles do
-                        local plane = FindPlane()
-                        if plane then
-                            local rootPart = plane:FindFirstChild("HumanoidRootPart") or plane:FindFirstChild("PrimaryPart")
-                            if rootPart then
-                                TeleportTo(rootPart.Position + Vector3.new(0, 3, 0))
-                                task.wait(0.2)
-                                ClickObject(rootPart)
-                            end
-                        end
-                        task.wait(0.5)
-                    end
-                end)
-                if Library.Notify then
-                    Library:Notify("🛫 Авто-фарм", "Активирован!", 3)
-                end
-            else
-                if Library.Notify then
-                    Library:Notify("🛫 Авто-фарм", "Остановлен!", 2)
-                end
-            end
-        end
-    })
-    
-    FarmTab:CreateSeparator()
-    
-    FarmTab:CreateToggle({
-        Name = "📻 Починка радио (БЕЗ КД)",
-        CurrentValue = false,
-        Callback = function(v)
-            Cfg.AutoFixRadio = v
-            if v then
-                task.spawn(function()
-                    while Cfg.AutoFixRadio do
-                        local radio = FindRadio()
-                        if radio then
-                            TeleportTo(radio.Position + Vector3.new(0, 2, 0))
-                            task.wait(0.1)
-                            ClickObject(radio)
-                        end
-                        task.wait(0.3)
-                    end
-                end)
-                if Library.Notify then
-                    Library:Notify("📻 Починка радио", "Активирована!", 3)
-                end
-            else
-                if Library.Notify then
-                    Library:Notify("📻 Починка радио", "Остановлена!", 2)
-                end
-            end
-        end
-    })
-    
-    FarmTab:CreateToggle({
-        Name = "🚽 Починка туалета (БЕЗ КД)",
-        CurrentValue = false,
-        Callback = function(v)
-            Cfg.AutoFixToilet = v
-            if v then
-                task.spawn(function()
-                    while Cfg.AutoFixToilet do
-                        local toilet = FindToilet()
-                        if toilet then
-                            TeleportTo(toilet.Position + Vector3.new(0, 2, 0))
-                            task.wait(0.1)
-                            ClickObject(toilet)
-                        end
-                        task.wait(0.3)
-                    end
-                end)
-                if Library.Notify then
-                    Library:Notify("🚽 Починка туалета", "Активирована!", 3)
-                end
-            else
-                if Library.Notify then
-                    Library:Notify("🚽 Починка туалета", "Остановлена!", 2)
-                end
-            end
-        end
-    })
-    
-    FarmTab:CreateToggle({
-        Name = "🔒 Ремни безопасности (БЕЗ КД)",
-        CurrentValue = false,
-        Callback = function(v)
-            Cfg.AutoSeatbelts = v
-            if v then
-                task.spawn(function()
-                    while Cfg.AutoSeatbelts do
-                        local seatbelt = FindSeatbelts()
-                        if seatbelt then
-                            TeleportTo(seatbelt.Position + Vector3.new(0, 1, 0))
-                            task.wait(0.1)
-                            ClickObject(seatbelt)
-                        end
-                        task.wait(0.3)
-                    end
-                end)
-                if Library.Notify then
-                    Library:Notify("🔒 Ремни", "Активированы!", 3)
-                end
-            else
-                if Library.Notify then
-                    Library:Notify("🔒 Ремни", "Остановлены!", 2)
-                end
-            end
-        end
-    })
-    
-    FarmTab:CreateSeparator()
-    
-    FarmTab:CreateToggle({
-        Name = "⚡ ВСЁ СРАЗУ (БЕЗ КД)",
-        CurrentValue = false,
-        Callback = function(v)
-            Cfg.AutoFixAll = v
-            if v then
-                task.spawn(function()
-                    while Cfg.AutoFixAll do
-                        local radio = FindRadio()
-                        if radio then
-                            TeleportTo(radio.Position + Vector3.new(0, 2, 0))
-                            task.wait(0.05)
-                            ClickObject(radio)
-                        end
-                        local toilet = FindToilet()
-                        if toilet then
-                            TeleportTo(toilet.Position + Vector3.new(0, 2, 0))
-                            task.wait(0.05)
-                            ClickObject(toilet)
-                        end
-                        local seatbelt = FindSeatbelts()
-                        if seatbelt then
-                            TeleportTo(seatbelt.Position + Vector3.new(0, 1, 0))
-                            task.wait(0.05)
-                            ClickObject(seatbelt)
-                        end
-                        task.wait(0.2)
-                    end
-                end)
-                if Library.Notify then
-                    Library:Notify("⚡ ВСЁ СРАЗУ", "Активировано!", 3)
-                end
-            else
-                if Library.Notify then
-                    Library:Notify("⚡ ВСЁ СРАЗУ", "Остановлено!", 2)
-                end
-            end
-        end
-    })
-    
-    --==========================================================================
-    -- ПРЕДМЕТЫ
-    --==========================================================================
-    ItemTab:CreateButton({
-        Name = "⛽ Создать канистру",
-        Callback = function()
-            AddItemToInventory("FuelCan", BrickColor.new("Bright red"), Vector3.new(1, 2, 1), Enum.PartType.Cylinder)
-            if Library.Notify then
-                Library:Notify("⛽ Канистра", "Добавлена!", 2)
-            end
-        end
-    })
-    
-    ItemTab:CreateButton({
-        Name = "⛽ Создать БОЛЬШУЮ канистру",
-        Callback = function()
-            AddItemToInventory("BigFuelCan", BrickColor.new("Bright red"), Vector3.new(2, 4, 2), Enum.PartType.Cylinder)
-            if Library.Notify then
-                Library:Notify("⛽ Большая канистра", "Добавлена!", 2)
-            end
-        end
-    })
-    
-    ItemTab:CreateButton({
-        Name = "🔧 Создать гаечный ключ",
-        Callback = function()
-            AddItemToInventory("Wrench", BrickColor.new("Silver"), Vector3.new(0.5, 1.5, 0.5), Enum.PartType.Block)
-            if Library.Notify then
-                Library:Notify("🔧 Гаечный ключ", "Добавлен!", 2)
-            end
-        end
-    })
-    
-    ItemTab:CreateButton({
-        Name = "🏥 Создать аптечку",
-        Callback = function()
-            AddItemToInventory("Medkit", BrickColor.new("Bright green"), Vector3.new(1, 0.5, 0.8), Enum.PartType.Block)
-            if Library.Notify then
-                Library:Notify("🏥 Аптечка", "Добавлена!", 2)
-            end
-        end
-    })
-    
-    ItemTab:CreateButton({
-        Name = "📦 Создать ВСЕ предметы",
-        Callback = function()
-            AddItemToInventory("FuelCan", BrickColor.new("Bright red"), Vector3.new(1, 2, 1), Enum.PartType.Cylinder)
-            task.wait(0.1)
-            AddItemToInventory("BigFuelCan", BrickColor.new("Bright red"), Vector3.new(2, 4, 2), Enum.PartType.Cylinder)
-            task.wait(0.1)
-            AddItemToInventory("Wrench", BrickColor.new("Silver"), Vector3.new(0.5, 1.5, 0.5), Enum.PartType.Block)
-            task.wait(0.1)
-            AddItemToInventory("Medkit", BrickColor.new("Bright green"), Vector3.new(1, 0.5, 0.8), Enum.PartType.Block)
-            if Library.Notify then
-                Library:Notify("📦 Все предметы", "Добавлены!", 3)
-            end
-        end
-    })
-    
-    --==========================================================================
-    -- ДВИЖЕНИЕ
-    --==========================================================================
-    local FlyEnabled = false
-    local FlySpeed = 100
-    local FlyConnection = nil
-    
-    local function StartFly()
-        local char = LP.Character
-        if not char then return end
-        local root = char:FindFirstChild("HumanoidRootPart")
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if not root or not hum then return end
-        
-        StopFly()
-        hum.PlatformStand = true
-        
-        local bodyVelocity = Instance.new("BodyVelocity")
-        bodyVelocity.Name = "FlyVelocity"
-        bodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-        bodyVelocity.Velocity = Vector3.zero
-        bodyVelocity.Parent = root
-        
-        local bodyGyro = Instance.new("BodyGyro")
-        bodyGyro.Name = "FlyGyro"
-        bodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
-        bodyGyro.P = 5e4
-        bodyGyro.CFrame = root.CFrame
-        bodyGyro.Parent = root
-        
-        FlyEnabled = true
-        
-        FlyConnection = RunService.RenderStepped:Connect(function()
-            if not FlyEnabled then return end
-            local newRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-            if not newRoot then return end
-            local velocity = newRoot:FindFirstChild("FlyVelocity")
-            local gyro = newRoot:FindFirstChild("FlyGyro")
-            if not velocity or not gyro then return end
-            
-            local cam = Camera.CFrame
-            local speed = FlySpeed
-            local vel = Vector3.zero
-            
-            if UserInputService:IsKeyDown(Enum.KeyCode.W) then vel = vel + cam.LookVector * speed end
-            if UserInputService:IsKeyDown(Enum.KeyCode.S) then vel = vel - cam.LookVector * speed end
-            if UserInputService:IsKeyDown(Enum.KeyCode.A) then vel = vel - cam.RightVector * speed end
-            if UserInputService:IsKeyDown(Enum.KeyCode.D) then vel = vel + cam.RightVector * speed end
-            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then vel = vel + Vector3.new(0, speed, 0) end
-            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then vel = vel - Vector3.new(0, speed, 0) end
-            
-            velocity.Velocity = vel
-            gyro.CFrame = cam
-        end)
+        return
     end
     
-    local function StopFly()
-        FlyEnabled = false
-        if FlyConnection then
-            FlyConnection:Disconnect()
-            FlyConnection = nil
-        end
-        local char = LP.Character
-        if char then
-            local root = char:FindFirstChild("HumanoidRootPart")
-            if root then
-                local bv = root:FindFirstChild("FlyVelocity")
-                if bv then bv:Destroy() end
-                local bg = root:FindFirstChild("FlyGyro")
-                if bg then bg:Destroy() end
-            end
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            if hum then
-                hum.PlatformStand = false
-                hum:ChangeState(Enum.HumanoidStateType.Running)
-            end
-        end
-    end
-    
-    MoveTab:CreateToggle({
-        Name = "🕊️ Полёт (WASD + Space/Ctrl)",
-        CurrentValue = false,
-        Callback = function(v)
-            if v then
-                StartFly()
-                if Library.Notify then
-                    Library:Notify("🕊️ Полёт", "Активирован!", 2)
-                end
-            else
-                StopFly()
-                if Library.Notify then
-                    Library:Notify("🕊️ Полёт", "Остановлен!", 2)
-                end
-            end
-        end
-    })
-    
-    MoveTab:CreateSlider({
-        Name = "Скорость полёта",
-        Range = {10, 500},
-        Increment = 10,
-        CurrentValue = 100,
-        Callback = function(v) FlySpeed = v end
-    })
-    
-    MoveTab:CreateSeparator()
-    
-    MoveTab:CreateToggle({
-        Name = "🚪 Noclip (сквозь стены)",
-        CurrentValue = false,
-        Callback = function(v) Cfg.Noclip = v end
-    })
-    
-    MoveTab:CreateSlider({
-        Name = "🏃 Скорость ходьбы",
-        Range = {16, 100},
-        Increment = 1,
-        CurrentValue = 16,
-        Callback = function(v)
-            Cfg.Speed = v
-            local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-            if hum then hum.WalkSpeed = v end
-        end
-    })
-    
-    LP.CharacterAdded:Connect(function()
-        task.wait(1)
-        if FlyEnabled then StartFly() end
-    end)
-    
-    --==========================================================================
-    -- БАЙПАСС
-    --==========================================================================
-    BypassTab:CreateToggle({
-        Name = "🛡️ Активировать Байпасс",
-        CurrentValue = false,
-        Callback = function(v)
-            if v then EnableBypass() else DisableBypass() end
-        end
-    })
-    
-    BypassTab:CreateButton({
-        Name = "🔒 Блокировка детекторов",
-        Callback = function()
-            local count = 0
-            for _, v in pairs(game:GetDescendants()) do
-                if v:IsA("ScreenGui") and (v.Name:lower():find("anti") or v.Name:lower():find("cheat")) then
-                    v:Destroy()
-                    count = count + 1
-                end
-                if v:IsA("Script") and v.Name:lower():find("anti") then
-                    v.Disabled = true
-                    count = count + 1
-                end
-            end
-            if Library.Notify then
-                Library:Notify("🔒 Блокировка", "Удалено " .. count .. " детекторов!", 3)
-            end
-        end
-    })
-    
-    return Window
+    -- Если ничего нет, создаём простое меню
+    print("⚠️ Меню не найдено, создаём новое...")
+    SimpleMenu = CreateSimpleMenu()
+    SimpleMenu.Enabled = true
+    getgenv().LXMenuOpen = true
+    print("✅ Меню создано и открыто")
 end
+
+--==========================================================================
+-- ГОРЯЧАЯ КЛАВИША (F1)
+--==========================================================================
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.F1 then
+        ToggleMenu()
+    end
+end)
 
 --==========================================================================
 -- ФИЗИЧЕСКИЙ ЦИКЛ
@@ -834,16 +744,25 @@ RunService.Stepped:Connect(function()
     end
 end)
 
+-- Восстановление полёта
+LP.CharacterAdded:Connect(function()
+    task.wait(1)
+    if FlyEnabled then StartFly() end
+end)
+
 --==========================================================================
 -- ЗАПУСК
 --==========================================================================
 CreateNeonIsland()
-CreateMenu()
 
-print("✅ LXSCRIPT v7.0 ЗАГРУЖЕН!")
-print("📌 Нажмите на ⚡LXscript⚡ в центре сверху")
+-- Создаём простое меню сразу (скрытое)
+SimpleMenu = CreateSimpleMenu()
+SimpleMenu.Enabled = false
 
--- Уведомление в консоль
-wait(1)
+print("✅ LXSCRIPT v7.1 ЗАГРУЖЕН!")
+print("📌 Нажмите на ⚡LXscript⚡ или клавишу F1")
 print("⚡ Все функции активированы!")
-print("🎫 Геймпассы доступны во вкладке 'Геймпассы'")
+
+-- Авто-уведомление
+wait(2)
+print("💡 Нажмите F1 или кликните по ⚡LXscript⚡")
