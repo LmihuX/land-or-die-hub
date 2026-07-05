@@ -1,6 +1,6 @@
 --==========================================================================
---            ⚡ LXSCRIPT v5.0 - LAND OR DIE ⚡
---            БАЙПАСС | Островок сверху по центру
+--            ⚡ LXSCRIPT v6.0 - LAND OR DIE ⚡
+--            ВРЕМЕННЫЕ ГЕЙМПАССЫ | БАЙПАСС
 --            Нажмите на ⚡LXscript⚡ для открытия меню
 --==========================================================================
 
@@ -23,6 +23,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local VirtualUser = game:GetService("VirtualUser")
+local MarketplaceService = game:GetService("MarketplaceService")
 local LP = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
@@ -40,17 +41,144 @@ local Cfg = {
     Noclip = false,
     Speed = 16,
     Bypass = false,
+    SpoofGamepasses = false,
 }
 
 local MenuVisible = false
+local SpoofedGamepasses = {}
 
 --==========================================================================
--- БАЙПАСС (Обход античита)
+-- ВРЕМЕННЫЕ ГЕЙМПАССЫ (СПУФИНГ)
+--==========================================================================
+
+-- Функция для поиска всех геймпассов в игре
+local function FindGamepasses()
+    local passes = {}
+    
+    -- Ищем в ReplicatedStorage
+    for _, v in pairs(game:GetService("ReplicatedStorage"):GetDescendants()) do
+        if v:IsA("NumberValue") and v.Name:lower():find("pass") or v.Name:lower():find("gamepass") then
+            table.insert(passes, {Name = v.Name, Id = v.Value, Object = v})
+        end
+        if v:IsA("BoolValue") and v.Name:lower():find("pass") or v.Name:lower():find("gamepass") then
+            table.insert(passes, {Name = v.Name, Id = v.Value, Object = v})
+        end
+    end
+    
+    -- Ищем в Players
+    for _, player in pairs(Players:GetPlayers()) do
+        for _, v in pairs(player:GetDescendants()) do
+            if v:IsA("NumberValue") and v.Name:lower():find("pass") or v.Name:lower():find("gamepass") then
+                table.insert(passes, {Name = v.Name, Id = v.Value, Object = v})
+            end
+            if v:IsA("BoolValue") and v.Name:lower():find("pass") or v.Name:lower():find("gamepass") then
+                table.insert(passes, {Name = v.Name, Id = v.Value, Object = v})
+            end
+        end
+    end
+    
+    -- Ищем в Workspace
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("NumberValue") and v.Name:lower():find("pass") or v.Name:lower():find("gamepass") then
+            table.insert(passes, {Name = v.Name, Id = v.Value, Object = v})
+        end
+        if v:IsA("BoolValue") and v.Name:lower():find("pass") or v.Name:lower():find("gamepass") then
+            table.insert(passes, {Name = v.Name, Id = v.Value, Object = v})
+        end
+    end
+    
+    return passes
+end
+
+-- Активация геймпассов на время сессии
+local function EnableGamepassSpoof()
+    Cfg.SpoofGamepasses = true
+    SpoofedGamepasses = {}
+    
+    task.spawn(function()
+        while Cfg.SpoofGamepasses do
+            local passes = FindGamepasses()
+            
+            for _, pass in pairs(passes) do
+                if pass.Object then
+                    -- Сохраняем оригинальное значение
+                    if not SpoofedGamepasses[pass.Name] then
+                        SpoofedGamepasses[pass.Name] = {
+                            Object = pass.Object,
+                            OriginalValue = pass.Object.Value,
+                            Type = pass.Object:IsA("NumberValue") and "Number" or "Bool"
+                        }
+                    end
+                    
+                    -- Устанавливаем значение как "куплено"
+                    if pass.Object:IsA("NumberValue") then
+                        pass.Object.Value = 1
+                    elseif pass.Object:IsA("BoolValue") then
+                        pass.Object.Value = true
+                    end
+                end
+            end
+            
+            -- Также спуфим через MarketplaceService
+            pcall(function()
+                -- Подменяем функцию проверки владения
+                local oldUserOwns = MarketplaceService.UserOwnsGamePassAsync
+                MarketplaceService.UserOwnsGamePassAsync = function(player, passId)
+                    -- Возвращаем true для всех геймпассов
+                    return true
+                end
+            end)
+            
+            -- Подмена в PlayerGui
+            local playerGui = LP:FindFirstChild("PlayerGui")
+            if playerGui then
+                for _, v in pairs(playerGui:GetDescendants()) do
+                    if v:IsA("NumberValue") and v.Name:lower():find("pass") then
+                        v.Value = 1
+                    end
+                    if v:IsA("BoolValue") and v.Name:lower():find("pass") then
+                        v.Value = true
+                    end
+                end
+            end
+            
+            task.wait(1)
+        end
+    end)
+    
+    Library:Notify("🎫 Геймпассы", "Все пропуски активированы!", 3)
+end
+
+-- Отключение спуфинга
+local function DisableGamepassSpoof()
+    Cfg.SpoofGamepasses = false
+    
+    -- Восстанавливаем оригинальные значения
+    for _, data in pairs(SpoofedGamepasses) do
+        if data.Object then
+            if data.Type == "Number" then
+                data.Object.Value = data.OriginalValue
+            elseif data.Type == "Bool" then
+                data.Object.Value = data.OriginalValue
+            end
+        end
+    end
+    SpoofedGamepasses = {}
+    
+    -- Восстанавливаем функцию MarketplaceService
+    pcall(function()
+        MarketplaceService.UserOwnsGamePassAsync = nil
+    end)
+    
+    Library:Notify("🎫 Геймпассы", "Деактивированы!", 2)
+end
+
+--==========================================================================
+-- БАЙПАСС (Защита)
 --==========================================================================
 local function EnableBypass()
     Cfg.Bypass = true
     
-    -- 1. Обход IDLE (AFK)
     task.spawn(function()
         while Cfg.Bypass do
             VirtualUser:Button2Down(Vector2.new(0, 0), Camera.CFrame)
@@ -60,11 +188,10 @@ local function EnableBypass()
         end
     end)
     
-    -- 2. Блокировка обнаружения читов
     task.spawn(function()
         while Cfg.Bypass do
             for _, v in pairs(game:GetDescendants()) do
-                if v:IsA("ScreenGui") and v.Name:lower():find("anti") or v.Name:lower():find("cheat") or v.Name:lower():find("detect") then
+                if v:IsA("ScreenGui") and (v.Name:lower():find("anti") or v.Name:lower():find("cheat") or v.Name:lower():find("detect")) then
                     v.Enabled = false
                     v:Destroy()
                 end
@@ -73,33 +200,6 @@ local function EnableBypass()
                 end
             end
             task.wait(5)
-        end
-    end)
-    
-    -- 3. Обход проверок
-    task.spawn(function()
-        while Cfg.Bypass do
-            -- Отключаем проверки на клиенте
-            local lp = LP
-            if lp then
-                local char = lp.Character
-                if char then
-                    for _, v in pairs(char:GetDescendants()) do
-                        if v:IsA("Script") and (v.Name:lower():find("check") or v.Name:lower():find("verify")) then
-                            v.Disabled = true
-                        end
-                    end
-                end
-            end
-            task.wait(10)
-        end
-    end)
-    
-    -- 4. Скрываем консоль и логи
-    task.spawn(function()
-        while Cfg.Bypass do
-            game:GetService("LogService"):SetLoggingEnabled(false)
-            task.wait(30)
         end
     end)
     
@@ -112,7 +212,7 @@ local function DisableBypass()
 end
 
 --==========================================================================
--- СОЗДАНИЕ ОВАЛЬНОГО ОСТРОВКА (СВЕРХУ ПО ЦЕНТРУ)
+-- СОЗДАНИЕ ОСТРОВКА (СВЕРХУ ПО ЦЕНТРУ)
 --==========================================================================
 local function CreateNeonIsland()
     local oldIcon = LP.PlayerGui:FindFirstChild("LXIsland")
@@ -124,22 +224,19 @@ local function CreateNeonIsland()
     screenGui.IgnoreGuiInset = true
     screenGui.Parent = LP:WaitForChild("PlayerGui")
     
-    -- ОСНОВНОЙ ОВАЛЬНЫЙ КОНТЕЙНЕР (по центру сверху)
     local container = Instance.new("Frame")
     container.Size = UDim2.new(0, 180, 0, 50)
-    container.Position = UDim2.new(0.5, -90, 0.02, 0) -- Центр сверху
+    container.Position = UDim2.new(0.5, -90, 0.02, 0)
     container.BackgroundColor3 = Color3.fromRGB(25, 20, 10)
     container.BackgroundTransparency = 0.1
     container.BorderSizePixel = 0
     container.ClipsDescendants = true
     container.Parent = screenGui
     
-    -- Скругление (овал)
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(1, 0)
     corner.Parent = container
     
-    -- НЕОНОВАЯ ПОДСВЕТКА (внешняя)
     local glowFrame = Instance.new("Frame")
     glowFrame.Size = UDim2.new(1.15, 0, 1.4, 0)
     glowFrame.Position = UDim2.new(-0.075, 0, -0.2, 0)
@@ -152,7 +249,6 @@ local function CreateNeonIsland()
     glowCorner.CornerRadius = UDim.new(1, 0)
     glowCorner.Parent = glowFrame
     
-    -- Внутреннее свечение
     local innerGlow = Instance.new("Frame")
     innerGlow.Size = UDim2.new(0.95, 0, 0.85, 0)
     innerGlow.Position = UDim2.new(0.025, 0, 0.075, 0)
@@ -165,7 +261,6 @@ local function CreateNeonIsland()
     innerCorner.CornerRadius = UDim.new(1, 0)
     innerCorner.Parent = innerGlow
     
-    -- ТЕКСТ НА ОСТРОВКЕ
     local label = Instance.new("TextLabel")
     label.Size = UDim2.new(1, 0, 1, 0)
     label.BackgroundTransparency = 1
@@ -177,7 +272,7 @@ local function CreateNeonIsland()
     label.TextStrokeTransparency = 0.3
     label.Parent = container
     
-    -- АНИМАЦИЯ ПУЛЬСАЦИИ НЕОНА
+    -- Пульсация
     task.spawn(function()
         while true do
             TweenService:Create(glowFrame, TweenInfo.new(0.8, Enum.EasingStyle.Sine), {
@@ -198,7 +293,7 @@ local function CreateNeonIsland()
         end
     end)
     
-    -- АНИМАЦИЯ ПРИ НАВЕДЕНИИ
+    -- Наведение
     container.MouseEnter:Connect(function()
         TweenService:Create(container, TweenInfo.new(0.3), {
             Size = UDim2.new(0, 200, 0, 60)
@@ -217,14 +312,13 @@ local function CreateNeonIsland()
         }):Play()
     end)
     
-    -- ОТКРЫТИЕ/ЗАКРЫТИЕ МЕНЮ ПО КЛИКУ
+    -- Открытие меню
     container.MouseButton1Click:Connect(function()
         local menu = game:GetService("CoreGui"):FindFirstChild("Library_Environment")
         if menu then
             MenuVisible = not MenuVisible
             menu.Enabled = MenuVisible
             
-            -- Анимация открытия
             if MenuVisible then
                 TweenService:Create(glowFrame, TweenInfo.new(0.2), {
                     BackgroundTransparency = 0.1
@@ -233,13 +327,7 @@ local function CreateNeonIsland()
                 TweenService:Create(glowFrame, TweenInfo.new(0.3), {
                     BackgroundTransparency = 0.7
                 }):Play()
-                Library:Notify("⚡ Меню", "Открыто!", 2)
-            else
-                Library:Notify("⚡ Меню", "Закрыто!", 2)
             end
-        else
-            -- Если меню не найдено, создаём заново
-            Library:Notify("⚡ Ошибка", "Меню не найдено! Перезапустите скрипт.", 3)
         end
     end)
     
@@ -250,21 +338,70 @@ end
 -- СОЗДАНИЕ МЕНЮ
 --==========================================================================
 local function CreateMenu()
-    -- Создаём окно
     local Window = Library:CreateWindow({
-        Name = "⚡ LXSCRIPT v5.0",
+        Name = "⚡ LXSCRIPT v6.0",
         HideKey = Enum.KeyCode.None,
     })
     
-    -- Применяем жёлтый стиль
     task.wait(0.3)
     StyleMenuYellow()
     
-    -- Вкладки
     local FarmTab = Window:CreateTab("✈️ Самолёт")
     local ItemTab = Window:CreateTab("🔧 Предметы")
     local MoveTab = Window:CreateTab("🚀 Движение")
+    local GamepassTab = Window:CreateTab("🎫 Геймпассы")
     local BypassTab = Window:CreateTab("🛡️ Байпасс")
+    
+    --==========================================================================
+    -- ВКЛАДКА "ГЕЙМПАССЫ"
+    --==========================================================================
+    
+    GamepassTab:CreateLabel("🎫 АКТИВАЦИЯ ГЕЙМПАССОВ")
+    GamepassTab:CreateLabel("Временно активирует все пропуски в игре")
+    GamepassTab:CreateSeparator()
+    
+    GamepassTab:CreateToggle({
+        Name = "🎫 Активировать все геймпассы",
+        CurrentValue = false,
+        Callback = function(v)
+            if v then
+                EnableGamepassSpoof()
+            else
+                DisableGamepassSpoof()
+            end
+        end
+    })
+    
+    GamepassTab:CreateSeparator()
+    
+    GamepassTab:CreateButton({
+        Name = "🔍 Найти геймпассы в игре",
+        Callback = function()
+            local passes = FindGamepasses()
+            if #passes > 0 then
+                Library:Notify("🔍 Найдено геймпассов", #passes .. " шт.", 3)
+                for _, pass in pairs(passes) do
+                    print("Геймпасс: " .. pass.Name .. " | Значение: " .. tostring(pass.Object.Value))
+                end
+            else
+                Library:Notify("🔍 Геймпассы", "Не найдены!", 2)
+            end
+        end
+    })
+    
+    GamepassTab:CreateButton({
+        Name = "🔄 Обновить геймпассы",
+        Callback = function()
+            if Cfg.SpoofGamepasses then
+                DisableGamepassSpoof()
+                task.wait(0.5)
+                EnableGamepassSpoof()
+                Library:Notify("🔄 Геймпассы", "Обновлены!", 2)
+            else
+                Library:Notify("🔄 Геймпассы", "Сначала активируйте!", 2)
+            end
+        end
+    })
     
     --==========================================================================
     -- ВКЛАДКА "САМОЛЁТ"
@@ -653,7 +790,6 @@ local function CreateMenu()
         end
     })
     
-    -- Восстановление полёта
     LP.CharacterAdded:Connect(function()
         task.wait(1)
         if FlyEnabled then StartFly() end
@@ -664,7 +800,6 @@ local function CreateMenu()
     --==========================================================================
     
     BypassTab:CreateLabel("🛡️ ЗАЩИТА И БАЙПАСС")
-    BypassTab:CreateLabel("Обход античита и защитных систем")
     BypassTab:CreateSeparator()
     
     BypassTab:CreateToggle({
@@ -706,16 +841,6 @@ local function CreateMenu()
         Callback = function()
             game:GetService("LogService"):SetLoggingEnabled(false)
             Library:Notify("🧹 Очистка", "Логи отключены!", 2)
-        end
-    })
-    
-    BypassTab:CreateButton({
-        Name = "🔄 Сброс соединения",
-        Callback = function()
-            game:GetService("HttpService"):SetHttpEnabled(false)
-            task.wait(0.5)
-            game:GetService("HttpService"):SetHttpEnabled(true)
-            Library:Notify("🔄 Сброс", "Соединение перезапущено!", 2)
         end
     })
     
@@ -791,7 +916,7 @@ local function TeleportTo(pos)
 end
 
 --==========================================================================
--- ФУНКЦИЯ ДОБАВЛЕНИЯ ПРЕДМЕТОВ В ИНВЕНТАРЬ
+-- ФУНКЦИЯ ДОБАВЛЕНИЯ ПРЕДМЕТОВ
 --==========================================================================
 local function AddItemToInventory(itemName, itemColor, itemSize, itemShape)
     local tool = Instance.new("Tool")
@@ -866,4 +991,19 @@ local function StyleMenuYellow()
         titleFrame.BackgroundColor3 = Color3.fromRGB(60, 50, 20)
         local title = titleFrame:FindFirstChild("Title")
         if title then
-            title.TextColor3 = Color3.fromRGB(255, 215
+            title.TextColor3 = Color3.fromRGB(255, 215, 0)
+        end
+    end
+end
+
+--==========================================================================
+-- ЗАПУСК
+--==========================================================================
+CreateNeonIsland()
+CreateMenu()
+task.wait(0.5)
+StyleMenuYellow()
+
+Library:Notify("⚡ LXSCRIPT v6.0", "Геймпассы + Байпасс!", 5)
+print("✅ LXSCRIPT v6.0 загружен!")
+print("📌 Нажмите на ⚡LXscript⚡ для открытия меню")
